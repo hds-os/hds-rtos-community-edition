@@ -1,0 +1,102 @@
+/* HDS RTOS
+ * Copyright 2026 by HDS OS d.o.o.
+ */
+
+/*
+ * RTOS Kernel Linker Sections (IAR)
+ *
+ * IAR equivalent of kernel_sections.ld (GNU ld).
+ *
+ * Usage: add one line in your .icf:
+ *
+ *   include "path/to/kernel_sections_iar.icf";
+ *
+ * Requirements from the including .icf:
+ *   - memory 'mem' is defined (CubeMX default does this)
+ *   - __ICFEDIT_region_RAM_start__ and __ICFEDIT_region_RAM_end__ exist
+ *
+ * User-overridable symbols (define these in the main .icf before include):
+ *   __kernel_data_region_size         (must be power of 2)
+ *   __kernel_shared_data_size         (must be power of 2)
+ *   __kernel_stack_pool_region_size   (must be power of 2, >= 2048)
+ *   __kernel_guard_subregion          (0..7)
+ */
+
+/* Defaults (same values as GNU ld script). */
+if (!isdefinedsymbol(__kernel_data_region_size)) {
+  define exported symbol __kernel_data_region_size = 0x2000; /* 8192 */
+}
+if (!isdefinedsymbol(__kernel_shared_data_size)) {
+  define exported symbol __kernel_shared_data_size = 0x100; /* 256 */
+}
+if (!isdefinedsymbol(__kernel_stack_pool_region_size)) {
+  define exported symbol __kernel_stack_pool_region_size = 0x2000; /* 8192 */
+}
+if (!isdefinedsymbol(__kernel_guard_subregion)) {
+  define exported symbol __kernel_guard_subregion = 5;
+}
+
+/* Metadata size mirrors GNU ld logic:
+ * meta bytes = stack_pool_size / 2048, minimum 4 bytes.
+ */
+define exported symbol __kernel_stack_pool_meta_size = __kernel_stack_pool_region_size / 2048;
+if (__kernel_stack_pool_meta_size < 4) {
+  define exported symbol __kernel_stack_pool_meta_region_size = 4;
+} else {
+  define exported symbol __kernel_stack_pool_meta_region_size = __kernel_stack_pool_meta_size;
+}
+
+/* Validation checks (IAR linker-time assertions). */
+if ((__kernel_data_region_size == 0) || ((__kernel_data_region_size & (__kernel_data_region_size - 1)) != 0)) {
+  error "RTOS: __kernel_data_region_size must be a power of 2";
+}
+if ((__kernel_shared_data_size == 0) || ((__kernel_shared_data_size & (__kernel_shared_data_size - 1)) != 0)) {
+  error "RTOS: __kernel_shared_data_size must be a power of 2";
+}
+if ((__kernel_stack_pool_region_size < 2048) || ((__kernel_stack_pool_region_size & (__kernel_stack_pool_region_size - 1)) != 0)) {
+  error "RTOS: __kernel_stack_pool_region_size must be power of 2 and >= 2048";
+}
+if ((__kernel_stack_pool_meta_size == 0) || ((__kernel_stack_pool_meta_size & (__kernel_stack_pool_meta_size - 1)) != 0)) {
+  error "RTOS: __kernel_stack_pool_meta_size must be a power of 2 and >= 1";
+}
+if ((__kernel_guard_subregion < 0) || (__kernel_guard_subregion > 7)) {
+  error "RTOS: __kernel_guard_subregion must be in range 0..7";
+}
+
+/* Layout starts from RAM start and keeps the same alignment strategy as GNU ld. */
+define symbol __kernel_stack_pool_meta_align = 4;
+define exported symbol __kernel_stack_pool_meta_start = (__ICFEDIT_region_RAM_start__ + (__kernel_stack_pool_meta_align - 1)) & ~(__kernel_stack_pool_meta_align - 1);
+define exported symbol __kernel_stack_pool_meta_end   = __kernel_stack_pool_meta_start + __kernel_stack_pool_meta_region_size;
+
+define exported symbol __kernel_stack_pool_start      = (__kernel_stack_pool_meta_end + (__kernel_stack_pool_region_size - 1)) & ~(__kernel_stack_pool_region_size - 1);
+define exported symbol __kernel_stack_pool_end        = __kernel_stack_pool_start + __kernel_stack_pool_region_size;
+
+define exported symbol __kernel_data_start            = (__kernel_stack_pool_end + (__kernel_data_region_size - 1)) & ~(__kernel_data_region_size - 1);
+define exported symbol __kernel_data_end              = __kernel_data_start + __kernel_data_region_size;
+define exported symbol __kernel_handler_stack_top     = __kernel_data_end;
+define exported symbol __kernel_data_guard_boundary   = __kernel_data_start + (__kernel_data_region_size / 8) * __kernel_guard_subregion;
+
+/* Shared data: default to per-core RAM (single-core or MPU-only).
+ * For dual-core IPC the main .icf must pre-define __kernel_shared_data_start
+ * pointing to physically shared SRAM so both cores see the same memory.       */
+if (!isdefinedsymbol(__kernel_shared_data_start)) {
+  define exported symbol __kernel_shared_data_start   = (__kernel_data_end + (__kernel_shared_data_size - 1)) & ~(__kernel_shared_data_size - 1);
+  define exported symbol __kernel_shared_data_end     = __kernel_shared_data_start + __kernel_shared_data_size;
+
+  if (__kernel_shared_data_end > (__ICFEDIT_region_RAM_end__ + 1)) {
+    error "RTOS: kernel sections overflow configured RAM region";
+  }
+}
+
+/* Sized blocks reserve full region even if section payload is smaller. */
+define block KERNEL_STACK_POOL_META with size = __kernel_stack_pool_meta_region_size { section .kernel_stack_pool_meta };
+define block KERNEL_STACK_POOL      with size = __kernel_stack_pool_region_size      { section .kernel_stack_pool };
+define block KERNEL_DATA            with size = __kernel_data_region_size            { section .kernel_data };
+define block KERNEL_SHARED_DATA     with size = __kernel_shared_data_size            { section .kernel_shared_data };
+
+do not initialize { section .kernel_stack_pool_meta, section .kernel_stack_pool, section .kernel_data, section .kernel_shared_data };
+
+place at address mem:__kernel_stack_pool_meta_start { block KERNEL_STACK_POOL_META };
+place at address mem:__kernel_stack_pool_start      { block KERNEL_STACK_POOL };
+place at address mem:__kernel_data_start            { block KERNEL_DATA };
+place at address mem:__kernel_shared_data_start     { block KERNEL_SHARED_DATA };

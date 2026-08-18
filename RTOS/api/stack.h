@@ -11,6 +11,9 @@ using std::size_t;
 
 namespace Kernel {
 
+    /// @brief Stack descriptor; same as @c Core::Stack.
+    using Stack = Core::Stack;
+    
     /// @brief User task stack allocation (MPU pool or static array); same as @c Core::StackMem.
     template <size_t N> using StackMem = Core::StackMem<N>;
 

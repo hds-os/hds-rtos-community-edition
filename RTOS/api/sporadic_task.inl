@@ -14,6 +14,7 @@
 #include "../core/param_struct.h"
 using Core::SVCChangePri;
 using Core::SVCSignalSporadic;
+using Core::SVCWaitForEvent;
 
 namespace Kernel {
 
@@ -38,6 +39,15 @@ namespace Kernel {
         p.mask = mask;
         p.task = this;
         HAL::systemCall(toSVCNum(SVC::signalSporadic), &p);
+        return KernelUtils::getSVCStatusOfRunning();
+    }
+
+    FORCE_INLINE Status SporadicTask::waitForEvent(eventmask_t mask, Core::Event::MaskingMode mode) {
+        SVCWaitForEvent p;
+        p.task = this;
+        p.mask = mask;
+        p.mode = mode;
+        HAL::systemCall(toSVCNum(SVC::waitForEvent), &p);
         return KernelUtils::getSVCStatusOfRunning();
     }
 

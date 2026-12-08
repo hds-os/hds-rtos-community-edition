@@ -53,9 +53,9 @@ namespace Core {
         /// @brief Returns the internal real-time clock in kernel units (alias of @c getNow()).
         uint64_t getTicks() const { return getNow(); }
 
-        /// @brief Adds a periodic task to the list of tasks waiting for their next period.
-        /// @param task The periodic task to enqueue
-        void addWaitingForPeriod(PeriodicTask*);
+        /// @brief Enqueues a task on the sorted timed-wait queue (period boundary or sleep).
+        /// @param task Task with @c setTimedWait() already applied
+        void addTimedWait(Task*);
 
 #if !cfgUseAlarmTiming
         /// @brief Advances the real-time clock by one tick; pends PendSV only when timing work is needed.
@@ -67,7 +67,7 @@ namespace Core {
 #if cfgUseAlarmTiming
             armedUntil = UINT64_MAX;
 #endif
-            this->hWakeUpPeriodicTasks();
+            this->hWakeTimedWaits();
 
 #if cfgUseTimesharing
             this->hTimesharing();
@@ -81,8 +81,8 @@ namespace Core {
 #endif
 
     protected:
-        /// @brief Wakes periodic tasks whose next activation time has been reached.
-        void hWakeUpPeriodicTasks();
+        /// @brief Wakes tasks whose timed wait has expired (period or sleep).
+        void hWakeTimedWaits();
 
 #if cfgUseTimesharing
         /// @brief Handles timesharing by preempting tasks that have exceeded their time slice.
@@ -112,8 +112,8 @@ namespace Core {
         uint64_t armedUntil = UINT64_MAX;
 #endif
 
-        /// @brief List of periodic tasks waiting for their next period
-        SingleLinkedList<Task*> waitingNextPeriod;
+        /// @brief Tasks waiting for a period boundary or a sleep deadline (sorted by @c Task::getTimedWakeAt()).
+        SingleLinkedList<Task*> waitingTimed;
     };
 
 } // namespace Core

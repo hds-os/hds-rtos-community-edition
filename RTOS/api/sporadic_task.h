@@ -73,6 +73,12 @@ namespace Kernel {
         /// @return Status of the system call.
         Status signal(eventmask_t mask = 1);
 
+        /// @brief Blocks mid-activation until @a mask and @a mode are satisfied on this task's event.
+        /// @param mask Bitmask for this wait only.
+        /// @param mode AND/OR for this wait only.
+        /// @return Status of the system call.
+        Status waitForEvent(eventmask_t mask, Core::Event::MaskingMode mode);
+
     protected:
         /// @brief Task body: waits for events, then runs the runnable.
         virtual void run() override final;

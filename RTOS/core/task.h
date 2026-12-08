@@ -27,6 +27,7 @@ using HAL::stkptr_t;
 #include "task_prio.h"
 
 #include "../timing/telemetry.h"
+#include "../timing/time.h"
 
 namespace Core {
 
@@ -39,6 +40,9 @@ namespace Core {
 
     /// @brief Lifecycle / queue status of a task control block.
     enum TaskStatus : uint8_t { BABY, READY, RUNNING, SUSPENDED, KILLED };
+
+    /// @brief Reason a task is on the kernel timed-wait queue.
+    enum class TimedWaitKind : uint8_t { none, period, sleep };
 
     /**
      * Strcture for the configuration of a task.
@@ -110,6 +114,20 @@ namespace Core {
         Status changePri(uint8_t newPriority);
         /// @brief @c SVC::changePri handler: @a p is @c SVCChangePri*.
         static Status changePri(void*);
+        /// @brief @c SVC::sleep handler: @a p is @c SVCSleep*.
+        static Status sleep(void*);
+
+        /// @return Absolute kernel time this task waits until (timed-wait queue sort key).
+        constexpr uint64_t getTimedWakeAt() const { return timedWakeAt; }
+        /// @return Timed-wait reason, or @c none if not on the timed-wait queue.
+        constexpr TimedWaitKind getTimedWaitKind() const { return timedWaitKind; }
+        /// @brief Records timed-wait metadata before enqueue on the timing queue.
+        void setTimedWait(uint64_t wakeAt, TimedWaitKind kind) {
+            timedWakeAt = wakeAt;
+            timedWaitKind = kind;
+        }
+        /// @brief Clears timed-wait metadata after wake or cancel.
+        void clearTimedWait() { timedWaitKind = TimedWaitKind::none; }
 
         /// @return User stack region where the saved context lives.
         virtual Stack* getUserStack() const = 0;
@@ -184,6 +202,11 @@ namespace Core {
 
         /// @brief Lifecycle / queue placement (ready, running, suspended, killed).
         TaskStatus status;
+
+        /// @brief Absolute kernel time to wake when @c timedWaitKind is not @c none.
+        uint64_t timedWakeAt = 0;
+        /// @brief Why this task is blocked on the timed-wait queue.
+        TimedWaitKind timedWaitKind = TimedWaitKind::none;
 
         /// @brief Effective scheduling priority (may reflect inheritance).
         TaskPriority curPri;

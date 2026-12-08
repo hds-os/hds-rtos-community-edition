@@ -13,6 +13,9 @@ namespace Core {
 
     class TaskTelemetry;
 
+    /// @brief Whether a sleep argument is relative to now or an absolute time since boot.
+    enum class SleepMode : uint8_t { relative, absolute };
+
     /**
      * Represents a point in absolute time or a non-negative time interval, measured in microseconds
      * since system boot. Provides arithmetic operators and user-defined literals (_us, _ms).

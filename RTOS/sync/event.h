@@ -36,6 +36,9 @@ namespace Core {
         /// @brief Blocks the owner task until the default mask condition is met.
         void wait() { wait(myMask); }
 
+        /// @brief Blocks mid-activation until @a signals satisfy @a mode; does not start a new activation.
+        void waitResume(eventmask_t signals, MaskingMode mode);
+
         /// @brief Sends signals to this event, potentially waking the owner task.
         /// @param signals The signals to send
         void signal(eventmask_t signals = 1);
@@ -44,16 +47,18 @@ namespace Core {
         /// @param signals The signals to send
         void signalFromISR(eventmask_t signals = 1);
 
-    protected:
+    private:
+        enum class WaitKind : uint8_t { none, activation, resume };
+
         /// @brief Checks whether the accumulated signals satisfy the mask condition.
-        /// @param signals The signal mask to check against
-        /// @return True if the event completion condition is met
-        bool isComplete(eventmask_t signals) const {
-            return ((myMode == MaskingMode::And) && ((mySignals & signals) == signals) ||
-                    (myMode == MaskingMode::Or) && (mySignals & signals));
+        bool isComplete(eventmask_t signals, MaskingMode mode) const {
+            return ((mode == MaskingMode::And) && ((mySignals & signals) == signals) ||
+                    (mode == MaskingMode::Or) && (mySignals & signals));
         }
 
-    private:
+        void waitInternal(eventmask_t signals, MaskingMode mode, WaitKind kind);
+        void wakeOwner(eventmask_t signalsJustSent, bool fromIsr);
+
         /// @brief The sporadic task that owns this event
         SporadicTask* myOwner = nullptr;
         /// @brief The mask to be reached by the signals
@@ -64,8 +69,12 @@ namespace Core {
         eventmask_t mySignals = 0;
         /// @brief The signals being waited for
         eventmask_t myWaitingSignals = 0;
+        /// @brief AND/OR mode for the wait in progress
+        MaskingMode myWaitingMode = MaskingMode::Or;
         /// @brief Whether the owner task is currently waiting on this event
         bool isWaiting = false;
+        /// @brief Activation boundary wait vs mid-activation resume wait
+        WaitKind waitKind = WaitKind::none;
     };
 
 } // namespace Core

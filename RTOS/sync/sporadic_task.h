@@ -46,6 +46,9 @@ namespace Core {
         /// @brief System call handler for blocking until this task's event is complete.
         static Status waitForMyEvent(void*);
 
+        /// @brief System call handler for blocking mid-activation on a mask and mode.
+        static Status waitForEvent(void*);
+
         /// @brief Sets the pending signal mask for deferred processing.
         /// @param signal The signal mask to set as pending
         void setPendingSignal(eventmask_t signal) { pendingSignals = signal; }

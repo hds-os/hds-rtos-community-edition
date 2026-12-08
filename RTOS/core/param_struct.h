@@ -18,6 +18,8 @@ using HAL::IVTEntry;
 
 #include "../sync/event.h"
 
+#include "../timing/time.h"
+
 namespace IPC {
     class SharedSemaphore;
 }
@@ -59,6 +61,19 @@ namespace Core {
     struct SVCSignalSem {
         Semaphore* sem; ///< Target semaphore.
         int n;          ///< Increment amount.
+    };
+
+    /// @brief Parameters for @c SVC::sleep.
+    struct SVCSleep {
+        Time time;           ///< Duration or absolute instant (microseconds since boot).
+        SleepMode mode;      ///< Relative to now or absolute.
+    };
+
+    /// @brief Parameters for @c SVC::waitForEvent.
+    struct SVCWaitForEvent {
+        SporadicTask* task;       ///< Sporadic task that must be the running task.
+        eventmask_t mask;         ///< Mask for this wait only.
+        Event::MaskingMode mode;  ///< AND/OR for this wait only.
     };
 
     /// @brief Parameters for @c SVC::signalSporadic.

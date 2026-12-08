@@ -25,6 +25,19 @@ namespace Core {
         return Status::ok;
     }
 
+    Status SporadicTask::waitForEvent(void* p) {
+        SVCWaitForEvent* params = static_cast<SVCWaitForEvent*>(p);
+        if (params == nullptr || params->task == nullptr)
+            return Status::nullParam;
+
+        Task* running = CPULocal::getRunning();
+        if (running != params->task)
+            return Status::notCurrentTask;
+
+        params->task->myEvent.waitResume(params->mask, params->mode);
+        return Status::ok;
+    }
+
     Status SporadicTask::signal(void* p) {
         SVCSignalSporadic* params = static_cast<SVCSignalSporadic*>(p);
 

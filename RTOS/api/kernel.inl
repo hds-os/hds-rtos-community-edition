@@ -12,6 +12,7 @@
 #include "../common/svc.h"
 #include "../core/param_struct.h"
 using Core::SVCCallPriviliged;
+using Core::SVCSleep;
 
 namespace Kernel {
 
@@ -39,6 +40,12 @@ namespace Kernel {
 
         SVCCallPriviliged params{function, args};
         HAL::systemCall(toSVCNum(SVC::callPriviliged), &params);
+        return KernelUtils::getSVCStatusOfRunning();
+    }
+
+    FORCE_INLINE Status SysCalls::sleep(Time time, SleepMode mode) {
+        SVCSleep params{time, mode};
+        HAL::systemCall(toSVCNum(SVC::sleep), &params);
         return KernelUtils::getSVCStatusOfRunning();
     }
 

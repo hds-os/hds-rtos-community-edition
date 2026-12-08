@@ -8,6 +8,7 @@
 using Common::Status;
 
 #include "../core/interrupt.h"
+#include "../timing/time.h"
 
 using Core::pPrivilegedCall;
 
@@ -74,6 +75,12 @@ namespace Kernel {
         /// @param args Opaque argument passed to the function.
         /// @return Status of the system call.
         static Status callPriviliged(pPrivilegedCall function, void* args);
+
+        /// @brief Blocks until @a time (relative to now or absolute since boot).
+        /// @param time Sleep duration or absolute instant in microseconds.
+        /// @param mode Relative (default) or absolute interpretation of @a time.
+        /// @return Status of the system call.
+        static Status sleep(Time time, SleepMode mode = SleepMode::relative);
 
         /// @brief Wakes a sporadic task from a privileged interrupt handler (must run in privileged mode).
         /// @param entry IVT entry associated with the interrupt.

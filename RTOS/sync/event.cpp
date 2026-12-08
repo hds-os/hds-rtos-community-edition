@@ -13,49 +13,60 @@
 
 namespace Core {
 
-    void Event::wait(eventmask_t signals) {
-        if (isComplete(signals)) {
+    void Event::wait(eventmask_t signals) { waitInternal(signals, myMode, WaitKind::activation); }
+
+    void Event::waitResume(eventmask_t signals, MaskingMode mode) {
+        waitInternal(signals, mode, WaitKind::resume);
+    }
+
+    void Event::waitInternal(eventmask_t signals, MaskingMode mode, WaitKind kind) {
+        if (isComplete(signals, mode)) {
             mySignals = myWaitingSignals = 0;
 #if cfgUseTelemetry
-            auto p = myOwner->getTelemetry();
-            if (p)
-                telemetryStartActivation(p, telemetryNow()); // Task is ready for its activation
+            if (kind == WaitKind::activation) {
+                auto p = myOwner->getTelemetry();
+                if (p)
+                    telemetryStartActivation(p, telemetryNow());
+            }
 #endif
         } else {
             isWaiting = true;
             myWaitingSignals = signals;
+            myWaitingMode = mode;
+            waitKind = kind;
             SchedulerUtils::suspendRunning();
         }
     }
 
-    void Event::signal(eventmask_t signals) {
-        mySignals |= signals;
-        if (isWaiting && isComplete(myWaitingSignals)) {
-            myOwner->setPendingSignal(signals);
-            isWaiting = false;
-            mySignals = myWaitingSignals = 0;
+    void Event::wakeOwner(eventmask_t signalsJustSent, bool fromIsr) {
+        if (waitKind == WaitKind::activation) {
+            myOwner->setPendingSignal(signalsJustSent);
 #if cfgUseTelemetry
             auto p = myOwner->getTelemetry();
             if (p)
-                telemetryStartActivation(p, telemetryNow()); // Task is ready for its activation
+                telemetryStartActivation(p, telemetryNow());
 #endif
-            SchedulerUtils::preemptRunning(myOwner);
         }
+        isWaiting = false;
+        waitKind = WaitKind::none;
+        mySignals = myWaitingSignals = 0;
+
+        if (fromIsr)
+            SchedulerUtils::preemptRunningFromISR(myOwner);
+        else
+            SchedulerUtils::preemptRunning(myOwner);
+    }
+
+    void Event::signal(eventmask_t signals) {
+        mySignals |= signals;
+        if (isWaiting && isComplete(myWaitingSignals, myWaitingMode))
+            wakeOwner(signals, false);
     }
 
     void Event::signalFromISR(eventmask_t signals) {
         mySignals |= signals;
-        if (isWaiting && isComplete(myWaitingSignals)) {
-            myOwner->setPendingSignal(signals);
-            isWaiting = false;
-            mySignals = myWaitingSignals = 0;
-#if cfgUseTelemetry
-            auto p = myOwner->getTelemetry();
-            if (p)
-                telemetryStartActivation(p, telemetryNow()); // Task is ready for its activation
-#endif
-            SchedulerUtils::preemptRunningFromISR(myOwner);
-        }
+        if (isWaiting && isComplete(myWaitingSignals, myWaitingMode))
+            wakeOwner(signals, true);
     }
 
 } // namespace Core

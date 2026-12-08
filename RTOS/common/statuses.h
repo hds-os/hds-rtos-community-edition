@@ -22,6 +22,8 @@ namespace Common {
 
         ownerOnly, ///< Operation valid only for the current mutex owner.
 
+        notCurrentTask, ///< Operation valid only when the running task is the target sporadic task.
+
         alreadyRegistered,     ///< Interrupt template already registered for that slot.
         noDynamicRegistration, ///< Interrupt template does not support dynamic registration.
     };

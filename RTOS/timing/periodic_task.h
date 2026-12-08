@@ -39,9 +39,12 @@ namespace Core {
         /// @param cfg The task configuration
         PeriodicTask(PeriodicParams* pp, const TaskConfig& cfg = TaskConfig{});
 
-        /// @brief Sets the next activation time for this periodic task.
-        /// @param kernelTime Absolute kernel time of the next activation (ticks or microseconds).
-        void setNextActivation(uint64_t kernelTime);
+        /// @brief Advances @c myNextActivation by one period after a period-timer wake; starts activation telemetry.
+        void advancePeriodAfterWake();
+
+        /// @brief Skips elapsed period boundaries and records a deadline miss when finishing late.
+        /// @param now Current kernel time when entering @c waitForNextPeriod.
+        void skipElapsedPeriods(uint64_t now);
 
         /// @brief Gets the next activation time for this periodic task (kernel units).
         constexpr uint64_t getNextActivation() const { return myNextActivation; }

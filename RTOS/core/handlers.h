@@ -64,7 +64,9 @@ namespace Core {
             Handlers::setHandler(toSVCNum(SVC::kill), &Task::kill);
             Handlers::setHandler(toSVCNum(SVC::changePri), &Task::changePri);
             Handlers::setHandler(toSVCNum(SVC::waitForNextPeriod), &PeriodicTask::waitForNextPeriod);
+            Handlers::setHandler(toSVCNum(SVC::sleep), &Task::sleep);
             Handlers::setHandler(toSVCNum(SVC::waitForMyEvent), &SporadicTask::waitForMyEvent);
+            Handlers::setHandler(toSVCNum(SVC::waitForEvent), &SporadicTask::waitForEvent);
             Handlers::setHandler(toSVCNum(SVC::signalSporadic), &SporadicTask::signal);
             Handlers::setHandler(toSVCNum(SVC::wait), &Semaphore::wait);
             Handlers::setHandler(toSVCNum(SVC::signal), &Semaphore::signal);

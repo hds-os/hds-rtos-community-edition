@@ -10,6 +10,9 @@
 #include "scheduler_utils.inl"
 
 #include "param_struct.h"
+#include "cpu_local.h"
+
+#include "../timing/timing.h"
 
 #include "../api/kernel.h"
 using Kernel::SysCalls;
@@ -89,6 +92,33 @@ namespace Core {
             task->curPri = newPri;
         }
 
+        return Status::ok;
+    }
+
+    Status Task::sleep(void* arg) {
+        SVCSleep* params = reinterpret_cast<SVCSleep*>(arg);
+        Task* running = CPULocal::getRunning();
+        Timing* timing = CPULocal::getTiming();
+        const uint64_t now = timing->getNow();
+        uint64_t wakeAt;
+
+        if (params->mode == SleepMode::absolute) {
+            wakeAt = usToKernelTime(static_cast<uint64_t>(params->time));
+        } else {
+            const uint64_t delta = usToKernelTime(static_cast<uint64_t>(params->time));
+            if (delta == 0)
+                return Status::ok;
+            if (now + delta < now)
+                return Status::outOfRange;
+            wakeAt = now + delta;
+        }
+
+        if (wakeAt <= now)
+            return Status::ok;
+
+        running->setTimedWait(wakeAt, TimedWaitKind::sleep);
+        timing->addTimedWait(running);
+        SchedulerUtils::suspendRunning();
         return Status::ok;
     }
 

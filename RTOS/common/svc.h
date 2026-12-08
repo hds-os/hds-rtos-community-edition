@@ -26,7 +26,9 @@ namespace Common {
         kill,                         ///< Remove the given task from the scheduler.
         changePri,                    ///< Change a task's priority (task and new priority in SVC args).
         waitForNextPeriod,            ///< Periodic task: block until next period.
+        sleep,                        ///< Block until an absolute or relative time.
         waitForMyEvent,               ///< Sporadic task: block until required events complete.
+        waitForEvent,                 ///< Sporadic task: block mid-activation on a mask and mode.
         signalSporadic,               ///< Software signal to a sporadic task's event set.
         wait,                         ///< Wait (decrement) on a semaphore.
         signal,                       ///< Signal (increment) a semaphore.

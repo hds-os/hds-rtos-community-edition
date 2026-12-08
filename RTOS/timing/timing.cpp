@@ -7,6 +7,7 @@
 #include "../core/task.h"
 using Core::Schedulable;
 using Core::Task;
+using Core::TimedWaitKind;
 
 #include "../timing/timing.h"
 #include "../timing/periodic_task.h"
@@ -60,47 +61,48 @@ namespace Core {
     }
 #endif
 
-    void Timing::addWaitingForPeriod(PeriodicTask* pt) {
-        const uint64_t t = pt->getNextActivation();
-        Schedulable* s = pt->getSchedulable();
+    void Timing::addTimedWait(Task* task) {
+        const uint64_t t = task->getTimedWakeAt();
+        Schedulable* s = task->getSchedulable();
 
-        // TODO: If add next activation time already passed, leave the task in scheduler
-
-        PeriodicTask* first = static_cast<PeriodicTask*>(this->waitingNextPeriod.peekHead());
-        if (!first || first->getNextActivation() > t) {
-            this->waitingNextPeriod.insertAtHead(s);
-            // New head: the earliest pending activation changed, so reprogram the timing source.
+        Task* first = static_cast<Task*>(this->waitingTimed.peekHead());
+        if (!first || first->getTimedWakeAt() > t) {
+            this->waitingTimed.insertAtHead(s);
 #if cfgUseAlarmTiming
             this->armNextIfEarlier(t);
 #else
             this->updateEarliestWakeup(t);
 #endif
         } else {
-            // Inserted after the head: earliest activation unchanged, no reprogramming needed.
-            for (Schedulable* p = this->waitingNextPeriod.getHead(); p; p = p->getNext()) {
+            for (Schedulable* p = this->waitingTimed.getHead(); p; p = p->getNext()) {
                 Schedulable* n = p->getNext();
-                if (!n || (static_cast<PeriodicTask*>(n->getElem()))->getNextActivation() > t) {
-                    this->waitingNextPeriod.insertAfter(s, p);
+                if (!n || (static_cast<Task*>(n->getElem()))->getTimedWakeAt() > t) {
+                    this->waitingTimed.insertAfter(s, p);
                     break;
                 }
             }
         }
     }
 
-    void Timing::hWakeUpPeriodicTasks() {
-        PeriodicTask* pt = static_cast<PeriodicTask*>(this->waitingNextPeriod.peekHead());
-        while (pt && pt->getNextActivation() <= this->getNow()) {
-            this->waitingNextPeriod.takeFromHead();
-            pt->setNextActivation(this->getNow());
-            SchedulerUtils::preemptRunningFromISR(pt);
-            pt = static_cast<PeriodicTask*>(this->waitingNextPeriod.peekHead());
+    void Timing::hWakeTimedWaits() {
+        Task* task = static_cast<Task*>(this->waitingTimed.peekHead());
+        const uint64_t now = this->getNow();
+        while (task && task->getTimedWakeAt() <= now) {
+            this->waitingTimed.takeFromHead();
+            const TimedWaitKind kind = task->getTimedWaitKind();
+            task->clearTimedWait();
+            if (kind == TimedWaitKind::period) {
+                static_cast<PeriodicTask*>(task)->advancePeriodAfterWake();
+            }
+            SchedulerUtils::preemptRunningFromISR(task);
+            task = static_cast<Task*>(this->waitingTimed.peekHead());
         }
 #if cfgUseAlarmTiming
-        if (pt)
-            this->armNextIfEarlier(pt->getNextActivation());
+        if (task)
+            this->armNextIfEarlier(task->getTimedWakeAt());
 #else
-        if (pt) {
-            this->updateEarliestWakeup(pt->getNextActivation());
+        if (task) {
+            this->updateEarliestWakeup(task->getTimedWakeAt());
         } else {
             ticksUntilWakeup = TICKS_DISABLED;
         }
